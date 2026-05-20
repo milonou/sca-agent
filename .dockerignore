@@ -1,0 +1,30 @@
+# Never bake these into the image
+.env
+venv/
+.venv/
+
+# Large trace data — mount at runtime instead
+io/inputs/datasets/
+io/inputs/models/
+io/inputs/features/
+
+# Generated reports
+io/outputs/reports/
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+.eggs/
+*.egg-info/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Git
+.git/
+.gitignore

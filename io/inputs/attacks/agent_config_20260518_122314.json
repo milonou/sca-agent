@@ -1,0 +1,29 @@
+{
+    "target_settings": {
+        "assessed_system": {
+            "mitigations": {
+                "type": "None",
+                "description": "No mitigations applied."
+            },
+            "hardware_platform": "Unknown",
+            "software_version": "1.0",
+            "operating_system": "Unknown",
+            "algorithm": "Unknown",
+            "performed_functional_verification": false,
+            "project_id": "22facc5c-7d9d-4cd2-94d5-",
+            "component_id": "1",
+            "tool_id": "SE-1",
+            "layer": "DEVICE"
+        },
+        "report_directory": "C:\\Users\\georgida\\ISI Projects\\New folder\\sca-agent\\io\\outputs\\reports/",
+        "trace_file": "io/inputs/datasets/aes_traces.h5"
+    },
+    "attack_settings": {
+        "SCA-STAT-TVLA": {
+            "threshold": 4.5,
+            "alpha": 0.05,
+            "use_bonferroni": true
+        }
+    },
+    "type": "SCA-STAT-TVLA"
+}

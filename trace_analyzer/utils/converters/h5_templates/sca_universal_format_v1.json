@@ -1,0 +1,146 @@
+{
+    "name": "sca_universal_format",
+    "format_version": "1.0",
+  
+    "symbols": {
+      "N": "number of traces",
+      "S": "samples per trace",
+      "B": "block size in bytes"
+    },
+  
+    "top_level": ["target", "capture", "analysis", "metadata"],
+  
+    "groups": {
+      "target": {
+        "datasets": {
+          "num_traces": {
+            "dtype": "int64",
+            "shape": [],
+            "description": "Total number of traces"
+          },
+          "labels": {
+            "dtype": "uint8",
+            "shape": ["N"],
+            "description": "Intermediate value labels"
+          }
+        },
+  
+        "groups": {
+          "plaintexts": {
+            "datasets": {
+              "value": {
+                "required": false,
+                "dtype": "uint8",
+                "shape": ["N", "B"],
+                "description": "Plaintext bytes per trace"
+              },
+              "fixed_plaintext": {
+                "required": false,
+                "dtype": "bool",
+                "shape": [],
+                "description": "True if plaintext is constant across traces"
+              }
+            }
+          },
+  
+          "ciphertexts": {
+            "datasets": {
+              "value": {
+                "required": false,
+                "dtype": "uint8",
+                "shape": ["N", "B"],
+                "description": "Ciphertext bytes per trace"
+              }
+            }
+          },
+  
+          "keys": {
+            "groups": {
+              "raw_key": {
+                "datasets": {
+                  "value": {
+                    "required": false,
+                    "dtype": "uint8",
+                    "shape": ["B"],
+                    "description": "Secret key bytes"
+                  }
+                }
+              }
+            },
+            "datasets": {
+              "fixed_key": {
+                "required": false,
+                "dtype": "bool",
+                "shape": [],
+                "description": "True if key is constant across traces"
+              }
+            }
+          }
+        }
+      },
+  
+      "capture": {
+        "datasets": {
+          "num_traces": {
+            "dtype": "int64",
+            "shape": [],
+            "constraints": { "equals": "/target/num_traces" }
+          },
+  
+          "traces": {
+            "dtype": "float32",
+            "shape": ["N", "S"],
+            "description": "Side-channel traces"
+          }
+        },
+  
+        "groups": {
+          "sampling_info": {
+            "datasets": {
+              "sample_rate": { "dtype": "int64", "shape": [] },
+              "resolution_bits": { "dtype": "int64", "shape": [] },
+              "low_pass_filter_hz": { "dtype": "int64", "shape": [] },
+              "band_pass_filter_hz": {
+                "dtype": "int64",
+                "shape": [2],
+                "description": "[low, high] cutoff frequencies"
+              }
+            }
+          },
+  
+          "hardware": {
+            "datasets": {
+              "model": { "dtype": "string", "encoding": "utf-8" },
+              "probe_type": { "dtype": "string", "encoding": "utf-8" }
+            }
+          }
+        }
+      },
+  
+      "analysis": {
+        "datasets": {
+          "distinguisher": { "dtype": "string" },
+          "segmentation": { "dtype": "string" },
+          "clustering": { "dtype": "string" },
+          "leakage_model": { "dtype": "string" },
+          "preprocessing": { "dtype": "string" }
+        }
+      },
+  
+      "metadata": {
+        "datasets": {
+          "experiment_name": { "dtype": "string" },
+          "notes": { "dtype": "string" },
+          "format_version": {
+            "dtype": "string"
+          },
+          "creation_timestamp": {
+            "dtype": "string",
+            "description": "ISO-8601 UTC timestamp"
+          },
+          "tool_version": { "dtype": "string" }
+        }
+      }
+    }
+  }
+  
