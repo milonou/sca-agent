@@ -20,7 +20,7 @@ QDRANT_PATH = os.getenv(
 RAG_DATA_PATH = ROOT / "rag_data"
 EMBED_MODEL   = os.getenv("EMBED_MODEL", "sentence-transformers/all-mpnet-base-v2")
 
-# Long-term memory collection boost (mirrors SCA-GPT tuning)
+# Long-term memory collection boost
 LTM_COLLECTION   = "long_term_memory"
 LTM_BOOST        = 0.70
 TITLE_SIM_WEIGHT = 0.80
@@ -47,5 +47,3 @@ ATTACK_DEFAULTS = {
     "SCA-ML-MLP":    {"hidden_layers": [64, 64], "activation": "relu", "solver": "adam",
                       "max_iter": 200, "learning_rate_init": 0.001, "retrain": False},
 }
-
-SECOPERA_URL = "https://secopera.itml.space/api/tools/results"

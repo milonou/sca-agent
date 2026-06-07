@@ -7,6 +7,7 @@ venv/
 io/inputs/datasets/
 io/inputs/models/
 io/inputs/features/
+io/inputs/attacks/
 
 # Generated reports
 io/outputs/reports/

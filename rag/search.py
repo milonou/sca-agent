@@ -52,12 +52,13 @@ def search(
     candidates: List[Tuple[float, str, str, str]] = []
 
     for col in collections:
-        results = client.search(
+        response = client.query_points(
             collection_name=col,
-            query_vector=qvec,
+            query=qvec,
             limit=per_collection_fetch,
             with_payload=True,
         )
+        results = response.points
 
         is_ltm = col == LTM_COLLECTION
 

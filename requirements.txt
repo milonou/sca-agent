@@ -5,7 +5,7 @@ langchain-huggingface>=0.1.0
 langchain-community>=0.3.0
 
 # Vector database (RAG) — local Qdrant instance, no server needed
-qdrant-client>=1.9.0
+qdrant-client>=1.10.0
 
 # Embeddings (runs locally, no API needed)
 sentence-transformers>=3.0.0
@@ -20,6 +20,7 @@ cryptography>=44
 h5py
 matplotlib>=3.3.4
 imbalanced-learn>=0.10.0
+pymupdf
 
 # Uncomment below ONLY if you need CNN / CNN-AUTO attacks:
 # tensorflow-cpu
