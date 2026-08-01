@@ -10,6 +10,27 @@ from trace_analyzer.utils.file_utils import get_path_or_fail
 
 logger = setup_logger(__name__)
 
+# AES S-box and Hamming-weight table for CPA key recovery.
+_AES_SBOX = np.array([
+    0x63, 0x7c, 0x77, 0x7b, 0xf2, 0x6b, 0x6f, 0xc5, 0x30, 0x01, 0x67, 0x2b, 0xfe, 0xd7, 0xab, 0x76,
+    0xca, 0x82, 0xc9, 0x7d, 0xfa, 0x59, 0x47, 0xf0, 0xad, 0xd4, 0xa2, 0xaf, 0x9c, 0xa4, 0x72, 0xc0,
+    0xb7, 0xfd, 0x93, 0x26, 0x36, 0x3f, 0xf7, 0xcc, 0x34, 0xa5, 0xe5, 0xf1, 0x71, 0xd8, 0x31, 0x15,
+    0x04, 0xc7, 0x23, 0xc3, 0x18, 0x96, 0x05, 0x9a, 0x07, 0x12, 0x80, 0xe2, 0xeb, 0x27, 0xb2, 0x75,
+    0x09, 0x83, 0x2c, 0x1a, 0x1b, 0x6e, 0x5a, 0xa0, 0x52, 0x3b, 0xd6, 0xb3, 0x29, 0xe3, 0x2f, 0x84,
+    0x53, 0xd1, 0x00, 0xed, 0x20, 0xfc, 0xb1, 0x5b, 0x6a, 0xcb, 0xbe, 0x39, 0x4a, 0x4c, 0x58, 0xcf,
+    0xd0, 0xef, 0xaa, 0xfb, 0x43, 0x4d, 0x33, 0x85, 0x45, 0xf9, 0x02, 0x7f, 0x50, 0x3c, 0x9f, 0xa8,
+    0x51, 0xa3, 0x40, 0x8f, 0x92, 0x9d, 0x38, 0xf5, 0xbc, 0xb6, 0xda, 0x21, 0x10, 0xff, 0xf3, 0xd2,
+    0xcd, 0x0c, 0x13, 0xec, 0x5f, 0x97, 0x44, 0x17, 0xc4, 0xa7, 0x7e, 0x3d, 0x64, 0x5d, 0x19, 0x73,
+    0x60, 0x81, 0x4f, 0xdc, 0x22, 0x2a, 0x90, 0x88, 0x46, 0xee, 0xb8, 0x14, 0xde, 0x5e, 0x0b, 0xdb,
+    0xe0, 0x32, 0x3a, 0x0a, 0x49, 0x06, 0x24, 0x5c, 0xc2, 0xd3, 0xac, 0x62, 0x91, 0x95, 0xe4, 0x79,
+    0xe7, 0xc8, 0x37, 0x6d, 0x8d, 0xd5, 0x4e, 0xa9, 0x6c, 0x56, 0xf4, 0xea, 0x65, 0x7a, 0xae, 0x08,
+    0xba, 0x78, 0x25, 0x2e, 0x1c, 0xa6, 0xb4, 0xc6, 0xe8, 0xdd, 0x74, 0x1f, 0x4b, 0xbd, 0x8b, 0x8a,
+    0x70, 0x3e, 0xb5, 0x66, 0x48, 0x03, 0xf6, 0x0e, 0x61, 0x35, 0x57, 0xb9, 0x86, 0xc1, 0x1d, 0x9e,
+    0xe1, 0xf8, 0x98, 0x11, 0x69, 0xd9, 0x8e, 0x94, 0x9b, 0x1e, 0x87, 0xe9, 0xce, 0x55, 0x28, 0xdf,
+    0x8c, 0xa1, 0x89, 0x0d, 0xbf, 0xe6, 0x42, 0x68, 0x41, 0x99, 0x2d, 0x0f, 0xb0, 0x54, 0xbb, 0x16,
+], dtype=np.uint8)
+_HW_TABLE = np.array([bin(x).count("1") for x in range(256)], dtype=np.float64)
+
 class PowerAttack(BaseAttack):
     """Base class for power analysis attacks"""
     
@@ -60,7 +81,7 @@ class SPAAttack(PowerAttack):
         # Perform SPA analysis
         mean_trace = np.mean(traces_fixed, axis=0)
         
-        spa_settings = self._get_attack_settings(attack_settings, 'sca-power-spa_settings')
+        spa_settings = self._get_attack_settings(attack_settings, self.attack_type)
         std_dev_threshold = spa_settings.get('std_dev_threshold', 3.0)
         
         mean_of_mean = np.mean(mean_trace)
@@ -100,69 +121,130 @@ class CPAAttack(PowerAttack):
         attack_settings, target_settings = self.get_settings()
         return self._cpa_attack(attack_settings, target_settings)
 
+    @staticmethod
+    def _correlate(hyp: np.ndarray, traces: np.ndarray) -> np.ndarray:
+        """Pearson correlation between each key-hypothesis column and each trace sample.
+
+        hyp: [N, G] hypothetical leakage per guess; traces: [N, S].
+        Returns [G, S] correlation matrix.
+        """
+        hyp = hyp.astype(np.float64)
+        traces = traces.astype(np.float64)
+        hyp_c = hyp - hyp.mean(axis=0, keepdims=True)
+        tr_c = traces - traces.mean(axis=0, keepdims=True)
+        cov = hyp_c.T @ tr_c  # [G, S]
+        hyp_ss = np.sqrt(np.sum(hyp_c ** 2, axis=0))  # [G]
+        tr_ss = np.sqrt(np.sum(tr_c ** 2, axis=0))     # [S]
+        denom = np.outer(hyp_ss, tr_ss)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            corr = np.where(denom > 0, cov / denom, 0.0)
+        return corr
+
     def _cpa_attack(self, attack_settings, target_settings):
-        """Perform a Correlation Power Analysis attack."""
+        """Perform a Correlation Power Analysis key-recovery attack.
+
+        Runs the classic AES first-round S-box CPA: for each of the 256 candidate key-byte
+        values, builds the Hamming-weight hypothesis HW(Sbox(plaintext_byte ^ guess)) and
+        correlates it against every trace sample. The guess with the strongest correlation is
+        the recovered key byte. When the true key is present in the H5, we also report key rank
+        (guessing entropy) and traces-to-disclosure.
+        """
         logger.info("Performing CPA attack...")
-        
+
         progress = self._prepare_progress()
-        
-        # Load H5 trace data
+
         try:
             trace_file = get_path_or_fail(target_settings, "trace_file", "Trace file")
         except Exception as e:
             progress.attack_failed(str(e))
             raise
-        # Labels are optional for CPA if plaintexts are present.
-        all_traces, labels, metadata_dict = self._load_h5_traces(trace_file, require_labels=False, progress=progress)
-        
-        # Prepare hypothesis vector for CPA
-        if 'plaintexts' in metadata_dict:
-            plaintexts = metadata_dict['plaintexts']
-            hypothesis_vector = plaintexts.flatten() if len(plaintexts.shape) > 1 else plaintexts
-        else:
-            logger.warning("No plaintexts found in H5 file, using labels as hypothesis")
-            if labels is None:
-                msg = "CPA requires either plaintexts or labels in the H5 file (universal: target/plaintexts/value or target/labels)."
-                progress.attack_failed(msg)
-                raise ValueError(msg)
-            hypothesis_vector = labels.astype(float)
-        
-        # Use all traces for CPA analysis
-        traces = all_traces
-        
-        if traces.shape[0] != len(hypothesis_vector):
-            progress.attack_failed("Traces and hypothesis length mismatch")
-            raise ValueError("Number of traces must match the length of the hypothesis vector.")
+        all_traces, _labels, metadata_dict = self._load_h5_traces(trace_file, require_labels=False, progress=progress)
 
-        logger.info(f"Traces shape: {traces.shape}, Hypothesis vector length: {len(hypothesis_vector)}")
+        if "plaintexts" not in metadata_dict:
+            msg = ("CPA key recovery requires plaintexts in the H5 file "
+                   "(universal schema: target/plaintexts/value).")
+            progress.attack_failed(msg)
+            raise ValueError(msg)
 
-        # Calculate Pearson correlation for each time sample
-        mean_traces = np.mean(traces, axis=1)
-        mean_hypothesis = np.mean(hypothesis_vector)
-        
-        numerator = np.sum((traces - mean_traces[:, np.newaxis]) * (hypothesis_vector - mean_hypothesis)[:, np.newaxis], axis=0)
-        denominator = np.sqrt(np.sum((traces - mean_traces[:, np.newaxis])**2, axis=0) * np.sum((hypothesis_vector - mean_hypothesis)**2))
-        
-        correlations = numerator / denominator
-        max_correlation = np.max(np.abs(correlations))
-        
-        cpa_settings = self._get_attack_settings(attack_settings, 'sca-power-cpa_settings')
-        threshold = cpa_settings.get('correlation_threshold', 0.4)
-        
-        leakage_detected = max_correlation > threshold
-        logger.info(f"Max absolute correlation found: {max_correlation:.4f}")
+        traces = np.asarray(all_traces)
+        plaintexts = np.asarray(metadata_dict["plaintexts"])
+        if plaintexts.ndim == 1:
+            plaintexts = plaintexts[:, None]
 
-        severity = "high" if leakage_detected else "low"
+        cpa_settings = self._get_attack_settings(attack_settings, self.attack_type)
+        threshold = cpa_settings.get("correlation_threshold", 0.4)
+        target_byte = int(cpa_settings.get("target_byte", 0))
+        if target_byte >= plaintexts.shape[1]:
+            target_byte = 0
+
+        if traces.shape[0] != plaintexts.shape[0]:
+            progress.attack_failed("Traces and plaintexts length mismatch")
+            raise ValueError("Number of traces must match the number of plaintexts.")
+
+        logger.info(f"Traces shape: {traces.shape}, targeting plaintext byte {target_byte}")
+
+        pt_byte = plaintexts[:, target_byte].astype(np.uint8)
+        guesses = np.arange(256, dtype=np.uint8)
+        # Hypothesis matrix [N, 256]: HW(Sbox(pt ^ guess)) for every candidate key byte.
+        sbox_out = _AES_SBOX[pt_byte[:, None] ^ guesses[None, :]]
+        hyp = _HW_TABLE[sbox_out]  # [N, 256]
+
+        corr = self._correlate(hyp, traces)          # [256, S]
+        guess_scores = np.max(np.abs(corr), axis=1)  # [256]
+        ranking = np.argsort(guess_scores)[::-1]     # best-first
+        recovered_key_byte = int(ranking[0])
+        max_correlation = float(guess_scores[recovered_key_byte])
+
         metrics = [
-            {"type": "max_correlation", "value": float(max_correlation)},
-            {"type": "correlation_threshold", "value": float(threshold)}
+            {"type": "max_correlation", "value": max_correlation},
+            {"type": "correlation_threshold", "value": float(threshold)},
+            {"type": "recovered_key_byte", "value": recovered_key_byte},
+            {"type": "target_byte", "value": target_byte},
         ]
+        extra = {"recovered_key_byte_hex": f"0x{recovered_key_byte:02x}"}
+
+        # If the true key is available, report key rank / guessing entropy / traces-to-disclosure.
+        correct_recovery = None
+        if "key" in metadata_dict:
+            key = np.asarray(metadata_dict["key"]).astype(np.uint8).flatten()
+            if target_byte < len(key):
+                correct_key_byte = int(key[target_byte])
+                key_rank = int(np.where(ranking == correct_key_byte)[0][0])
+                correct_recovery = key_rank == 0
+                ttd = self._traces_to_disclosure(hyp, traces, correct_key_byte)
+                metrics.extend([
+                    {"type": "correct_key_byte", "value": correct_key_byte},
+                    {"type": "key_rank", "value": key_rank},
+                    {"type": "guessing_entropy", "value": key_rank},
+                    {"type": "traces_to_disclosure", "value": ttd if ttd is not None else -1},
+                ])
+                extra["correct_key_byte_hex"] = f"0x{correct_key_byte:02x}"
+                extra["key_recovered"] = bool(correct_recovery)
+
+        # Leakage is detected if a candidate stands out above threshold; if we know the key,
+        # successful recovery is the stronger evidence.
+        leakage_detected = bool(max_correlation > threshold) or bool(correct_recovery)
+        severity = "high" if leakage_detected else "low"
+        logger.info(f"CPA best guess=0x{recovered_key_byte:02x}, max|corr|={max_correlation:.4f}")
+
         progress.attack_completed_leakage(bool(leakage_detected), severity)
         return AttackResult(
             severity_level=severity,
             leakage_detected=bool(leakage_detected),
             metrics=metrics,
+            extra=extra,
         ).to_dict()
+
+    def _traces_to_disclosure(self, hyp: np.ndarray, traces: np.ndarray, correct_key: int, steps: int = 10):
+        """Smallest trace count (over `steps` checkpoints) at which the correct key byte ranks first."""
+        n = traces.shape[0]
+        checkpoints = np.linspace(max(20, n // steps), n, steps, dtype=int)
+        for count in checkpoints:
+            corr = self._correlate(hyp[:count], traces[:count])
+            scores = np.max(np.abs(corr), axis=1)
+            if int(np.argmax(scores)) == correct_key:
+                return int(count)
+        return None
 
 class DPAAttack(PowerAttack):
     """Differential Power Analysis attack"""
@@ -214,8 +296,8 @@ class DPAAttack(PowerAttack):
         
         max_difference = np.max(difference_trace)
         
-        dpa_settings = self._get_attack_settings(attack_settings, 'sca-power-dpa_settings')
-        threshold = dpa_settings.get('difference_threshold', 0.1)
+        dpa_settings = self._get_attack_settings(attack_settings, self.attack_type)
+        threshold = dpa_settings.get('difference_threshold', 0.5)
         
         leakage_detected = max_difference > threshold
         logger.info(f"Maximum difference of means found: {max_difference:.4f}")

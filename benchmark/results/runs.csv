@@ -1,0 +1,11 @@
+timestamp,dataset_id,source,config,run_idx,ground_truth,tool_verdict,agent_verdict,correct,consistent_with_tool,latency_s,input_tokens,output_tokens,total_tokens,error,final_text
+2026-08-01T10:43:52,synth_aes_leaky_01,synthetic,tool_only,0,vulnerable,vulnerable,vulnerable,1,1,0.0,0,0,0,,tool=vulnerable
+2026-08-01T10:44:00,synth_aes_leaky_01,synthetic,ml_tool,0,vulnerable,vulnerable,vulnerable,1,1,0.0,0,0,0,,ml=vulnerable
+2026-08-01T10:44:00,synth_aes_leaky_02,synthetic,tool_only,0,vulnerable,vulnerable,vulnerable,1,1,0.0,0,0,0,,tool=vulnerable
+2026-08-01T10:44:09,synth_aes_leaky_02,synthetic,ml_tool,0,vulnerable,vulnerable,vulnerable,1,1,0.0,0,0,0,,ml=vulnerable
+2026-08-01T10:44:09,synth_aes_leaky_03,synthetic,tool_only,0,vulnerable,vulnerable,vulnerable,1,1,0.0,0,0,0,,tool=vulnerable
+2026-08-01T10:44:17,synth_aes_leaky_03,synthetic,ml_tool,0,vulnerable,vulnerable,vulnerable,1,1,0.0,0,0,0,,ml=vulnerable
+2026-08-01T10:44:17,synth_aes_masked_01,synthetic,tool_only,0,secure,secure,secure,1,1,0.0,0,0,0,,tool=secure
+2026-08-01T10:44:25,synth_aes_masked_01,synthetic,ml_tool,0,secure,secure,vulnerable,0,0,0.0,0,0,0,,ml=vulnerable
+2026-08-01T10:44:25,synth_aes_masked_02,synthetic,tool_only,0,secure,secure,secure,1,1,0.0,0,0,0,,tool=secure
+2026-08-01T10:44:33,synth_aes_masked_02,synthetic,ml_tool,0,secure,secure,secure,1,1,0.0,0,0,0,,ml=secure

@@ -72,4 +72,14 @@ def load_h5_traces(trace_file: str, *, require_labels: bool = True):
                 f"Available target/*: {trace_keys}"
             )
 
-        return traces, labels, {"fixed_label": 0, "random_label": 1}
+        metadata_dict = {"fixed_label": 0, "random_label": 1}
+
+        # Optional universal-schema fields used by CPA / key-recovery attacks.
+        if "target/plaintexts/value" in h5f:
+            metadata_dict["plaintexts"] = np.array(h5f["target/plaintexts/value"][:])
+        if "target/ciphertexts/value" in h5f:
+            metadata_dict["ciphertexts"] = np.array(h5f["target/ciphertexts/value"][:])
+        if "target/keys/raw_key/value" in h5f:
+            metadata_dict["key"] = np.array(h5f["target/keys/raw_key/value"][:])
+
+        return traces, labels, metadata_dict

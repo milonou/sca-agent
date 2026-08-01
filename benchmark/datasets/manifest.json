@@ -1,0 +1,67 @@
+[
+  {
+    "dataset_id": "synth_aes_leaky_01",
+    "path": "/app/benchmark/datasets/synthetic/synth_aes_leaky_01.h5",
+    "source": "synthetic",
+    "algorithm": "AES",
+    "hardware": "Simulated",
+    "ground_truth": {
+      "vulnerable": true,
+      "expected_modality": "DPA"
+    },
+    "recommended_attack": "SCA-STAT-TVLA",
+    "notes": "kind=leaky, N=600, S=400, coeff=1.0, noise=1.0, poi=[133:153], seed=101"
+  },
+  {
+    "dataset_id": "synth_aes_leaky_02",
+    "path": "/app/benchmark/datasets/synthetic/synth_aes_leaky_02.h5",
+    "source": "synthetic",
+    "algorithm": "AES",
+    "hardware": "Simulated",
+    "ground_truth": {
+      "vulnerable": true,
+      "expected_modality": "DPA"
+    },
+    "recommended_attack": "SCA-STAT-TVLA",
+    "notes": "kind=leaky, N=600, S=400, coeff=0.5, noise=1.0, poi=[133:153], seed=102"
+  },
+  {
+    "dataset_id": "synth_aes_leaky_03",
+    "path": "/app/benchmark/datasets/synthetic/synth_aes_leaky_03.h5",
+    "source": "synthetic",
+    "algorithm": "AES",
+    "hardware": "Simulated",
+    "ground_truth": {
+      "vulnerable": true,
+      "expected_modality": "DPA"
+    },
+    "recommended_attack": "SCA-STAT-TVLA",
+    "notes": "kind=leaky, N=600, S=400, coeff=0.25, noise=1.0, poi=[133:153], seed=103"
+  },
+  {
+    "dataset_id": "synth_aes_masked_01",
+    "path": "/app/benchmark/datasets/synthetic/synth_aes_masked_01.h5",
+    "source": "synthetic",
+    "algorithm": "AES",
+    "hardware": "Simulated",
+    "ground_truth": {
+      "vulnerable": false,
+      "expected_modality": "none"
+    },
+    "recommended_attack": "SCA-STAT-TVLA",
+    "notes": "kind=protected, N=600, S=400, coeff=1.0, noise=1.0, poi=[133:153], seed=201"
+  },
+  {
+    "dataset_id": "synth_aes_masked_02",
+    "path": "/app/benchmark/datasets/synthetic/synth_aes_masked_02.h5",
+    "source": "synthetic",
+    "algorithm": "AES",
+    "hardware": "Simulated",
+    "ground_truth": {
+      "vulnerable": false,
+      "expected_modality": "none"
+    },
+    "recommended_attack": "SCA-STAT-TVLA",
+    "notes": "kind=protected, N=600, S=400, coeff=1.0, noise=1.0, poi=[133:153], seed=202"
+  }
+]
