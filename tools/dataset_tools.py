@@ -97,7 +97,7 @@ def list_datasets(filter: str = "") -> str:
 
 
 @tool
-def register_dataset(request: str) -> str:
+def register_dataset(source_path: str, name: str = "") -> str:
     """
     Register a new trace dataset so the agent can use it for attacks.
     Copies or converts the file into io/inputs/datasets/.
@@ -110,23 +110,13 @@ def register_dataset(request: str) -> str:
       - .log / .txt  : converted to .h5 using the target log converter
                        (log must follow TARGET:/TRACE: format)
 
-    Input must be a JSON string with:
-      - source_path (required): full path to the file on disk
-      - name        (optional): desired base filename in datasets/ (without extension)
-
-    Example inputs:
-      {"source_path": "C:/traces/aes_tvla.h5"}
-      {"source_path": "C:/traces/aes_tvla.mat", "name": "aes_tvla_smartcard"}
-      {"source_path": "C:/traces/capture.log",  "name": "aes_stm32_capture"}
+    Args:
+      source_path: full path to the file on disk
+      name: desired base filename in datasets/ (without extension); defaults to the source file's name
 
     Output: confirmation with the registered file path ready to use in run_toolbox_attack.
     """
-    try:
-        req = json.loads(request)
-    except json.JSONDecodeError as e:
-        return json.dumps({"error": f"Invalid JSON: {e}"})
-
-    source_path = req.get("source_path", "").strip()
+    source_path = source_path.strip()
     if not source_path:
         return json.dumps({"error": "source_path is required."})
 
@@ -145,7 +135,7 @@ def register_dataset(request: str) -> str:
         })
 
     DATASETS.mkdir(parents=True, exist_ok=True)
-    dest_stem = req.get("name", src.stem)
+    dest_stem = name or src.stem
 
     # ── Formats that need conversion → H5 ─────────────────────────
     if ext in CONVERT_TO_H5:

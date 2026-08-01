@@ -229,6 +229,33 @@ def compute_features(feature_filepath: str, trace_file: str, scalar_key="scalar_
         writer.writerows(zipped_csv)
 
 
+def compute_features_from_h5(feature_filepath: str, trace_file: str):
+    """Compute the same features as compute_features(), but from a universal-schema
+    H5 trace file (capture/traces + target/labels) instead of the ECC-specific .mat format."""
+    from trace_analyzer.utils.file_utils import load_h5_traces
+
+    logger.info("Loading H5 traces...")
+    traces, labels, _ = load_h5_traces(trace_file, require_labels=True)
+
+    logger.info("----- Computing features -----")
+    rows = []
+    for trace, label in zip(traces, labels):
+        rows.append([
+            int(label),
+            compute_abs_mean(trace),
+            compute_kurtosis(trace),
+            compute_kurtosis_freq(trace),
+            compute_median(trace),
+            compute_median_freq(trace),
+        ])
+
+    logger.info("Saving features to CSV...")
+    with open(feature_filepath, "w", newline="") as f:
+        writer = csv.writer(f, delimiter=",", quoting=csv.QUOTE_MINIMAL)
+        writer.writerow(["Label", "Mean", "Kurtosis", "Kurtosis Freq", "Median", "Median Freq"])
+        writer.writerows(rows)
+
+
 # -----------------------------
 # Scaling & Balancing
 # -----------------------------

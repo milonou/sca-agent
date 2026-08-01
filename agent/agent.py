@@ -11,8 +11,11 @@ from agent.prompts import SYSTEM_PROMPT
 from tools.rag_tool import rag_search
 from tools.toolbox_tool import run_toolbox_attack
 from tools.dataset_tools import list_datasets, register_dataset
+from tools.feature_tool import extract_features, register_features
+from tools.model_tool import register_model
+from tools.iso17825_tool import run_iso17825_flow
 
-TOOLS = [rag_search, list_datasets, register_dataset, run_toolbox_attack]
+TOOLS = [rag_search, list_datasets, register_dataset, extract_features, register_features, register_model, run_toolbox_attack, run_iso17825_flow]
 
 
 def build_agent():
