@@ -1,5 +1,18 @@
 [
   {
+    "dataset_id": "ascad_fixedkey",
+    "path": "/app/benchmark/datasets/public/ascad_fixedkey.h5",
+    "source": "ascad",
+    "algorithm": "AES",
+    "hardware": "ATMega8515 (ASCAD)",
+    "ground_truth": {
+      "vulnerable": false,
+      "expected_modality": "none"
+    },
+    "recommended_attack": "SCA-STAT-TVLA",
+    "notes": "ASCAD byte=2, 7273 traces after HW-split (masked -> first-order secure)"
+  },
+  {
     "dataset_id": "synth_aes_leaky_01",
     "path": "/app/benchmark/datasets/synthetic/synth_aes_leaky_01.h5",
     "source": "synthetic",
