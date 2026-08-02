@@ -50,7 +50,11 @@ def extract_features(trace_file: str, name: str = "") -> str:
         "status": "extracted",
         "trace_file": str(src),
         "features_file": str(dest_path),
-        "message": f"Features extracted to '{dest_path.name}'. Use this as features_file in run_toolbox_attack.",
+        "message": (
+            f"Features extracted to '{dest_path}'. "
+            f"Pass this FULL path as features_file to run_toolbox_attack "
+            f"(do not pass only the basename '{dest_path.name}')."
+        ),
     }, indent=2)
 
 

@@ -13,6 +13,19 @@
     "notes": "ASCAD byte=2, 7273 traces after HW-split (masked -> first-order secure)"
   },
   {
+    "dataset_id": "dpav4_rsm",
+    "path": "/app/benchmark/datasets/public/dpav4_rsm.h5",
+    "source": "dpav4",
+    "algorithm": "AES",
+    "hardware": "Atmel ATMega-163 (DPAcontest v4 RSM)",
+    "ground_truth": {
+      "vulnerable": true,
+      "expected_modality": "CPA"
+    },
+    "recommended_attack": "SCA-POWER-CPA",
+    "notes": "DPAv4 byte=0, 375 traces after HW-split, RSM known-mask shift=1; known-mask RSM first-order CPA positive case"
+  },
+  {
     "dataset_id": "synth_aes_leaky_01",
     "path": "/app/benchmark/datasets/synthetic/synth_aes_leaky_01.h5",
     "source": "synthetic",

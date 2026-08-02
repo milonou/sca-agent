@@ -279,9 +279,83 @@ def get_agent():
     return build_agent()
 
 
-def invoke_agent(agent, user_input: str) -> str:
+def invoke_agent(agent, user_input: str) -> tuple[str, dict]:
+    """Invoke the agent and return (reply_text, self_check dict)."""
+    from agent.grounding import build_self_check
+
     result = agent.invoke({"messages": [{"role": "user", "content": user_input}]})
-    return result["messages"][-1].content
+    messages = result.get("messages") or []
+    final = messages[-1].content if messages else ""
+    reply = final if isinstance(final, str) else str(final)
+    return reply, build_self_check(reply, messages)
+
+
+def render_self_check(check: dict | None) -> None:
+    """Render the grounding self-check expander under an assistant reply."""
+    if not check:
+        return
+    from agent.grounding import UNKNOWN
+
+    with st.expander("Self-check / grounding", expanded=bool(check.get("has_tool_result"))):
+        if not check.get("has_tool_result"):
+            st.caption(check.get("note") or "No attack tool result to verify")
+            return
+
+        agent_v = check.get("agent_verdict", UNKNOWN)
+        tool_v = check.get("tool_verdict", UNKNOWN)
+        cons = check.get("consistent")
+        if cons is True:
+            cons_label = "YES"
+            cons_color = "#3fb950"
+        elif cons is False:
+            cons_label = "NO — possible hallucination"
+            cons_color = "#f85149"
+        else:
+            cons_label = "unknown"
+            cons_color = "#8b949e"
+
+        st.markdown(
+            f"""
+<div class="info-card">
+  <div class="label">Agent said</div>
+  <div class="value">{agent_v}</div>
+</div>
+<div class="info-card">
+  <div class="label">Tool verdict</div>
+  <div class="value">{tool_v}</div>
+</div>
+<div class="info-card">
+  <div class="label">Consistent</div>
+  <div class="value" style="color:{cons_color}">{cons_label}</div>
+</div>
+""",
+            unsafe_allow_html=True,
+        )
+
+        gt = check.get("ground_truth_verdict")
+        if gt is not None:
+            gt_match = (
+                "match" if agent_v == gt else ("mismatch" if agent_v != UNKNOWN else "n/a")
+            )
+            st.markdown(
+                f"""
+<div class="info-card">
+  <div class="label">Ground truth</div>
+  <div class="value">{gt} <span style="color:#8b949e;font-size:0.85rem">({gt_match})</span></div>
+</div>
+""",
+                unsafe_allow_html=True,
+            )
+        else:
+            st.caption("No ground truth for this dataset (not in benchmark manifest).")
+
+        metrics = check.get("metrics") or {}
+        if metrics:
+            bits = " · ".join(f"**{k}**: `{v}`" for k, v in list(metrics.items())[:6])
+            st.markdown(bits)
+
+        if check.get("trace_file"):
+            st.caption(f"Trace: `{check['trace_file']}`")
 
 
 def fmt_size(path: Path) -> str:
@@ -475,6 +549,7 @@ with tab_chat:
                 else:
                     with st.chat_message("assistant", avatar="🔐"):
                         st.markdown(content)
+                        render_self_check(msg.get("self_check"))
                         if ts:
                             st.caption(ts)
 
@@ -492,22 +567,40 @@ with tab_chat:
 
         with st.chat_message("assistant", avatar="🔐"):
             status_box = st.status("🧠 Agent is thinking…", expanded=True)
+            self_check = None
             with status_box:
                 st.write("📡 Connecting to LLM…")
                 try:
                     agent = get_agent()
                     st.write("🔍 Processing request…")
-                    reply = invoke_agent(agent, user_input)
+                    reply, self_check = invoke_agent(agent, user_input)
                     status_box.update(label="✅ Done", state="complete", expanded=False)
                 except Exception as e:
                     reply = f"❌ **Error:** {e}"
+                    self_check = {
+                        "has_tool_result": False,
+                        "note": "No attack tool result to verify",
+                        "agent_verdict": "unknown",
+                        "tool_verdict": "unknown",
+                        "consistent": None,
+                        "ground_truth": None,
+                        "ground_truth_verdict": None,
+                        "metrics": {},
+                        "trace_file": None,
+                    }
                     status_box.update(label="❌ Error", state="error", expanded=False)
 
             st.markdown(reply)
+            render_self_check(self_check)
             reply_ts = datetime.now().strftime("%H:%M")
             st.caption(reply_ts)
 
-        st.session_state.messages.append({"role": "assistant", "content": reply, "ts": reply_ts})
+        st.session_state.messages.append({
+            "role": "assistant",
+            "content": reply,
+            "ts": reply_ts,
+            "self_check": self_check,
+        })
         st.rerun()
 
 

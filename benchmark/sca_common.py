@@ -63,9 +63,18 @@ def write_universal_h5(
     plaintexts: Optional[np.ndarray] = None,
     key: Optional[np.ndarray] = None,
     ciphertexts: Optional[np.ndarray] = None,
+    mask: Optional[np.ndarray] = None,
+    offsets: Optional[np.ndarray] = None,
+    rsm_mask_shift: int = 0,
     metadata: Optional[dict[str, Any]] = None,
 ) -> Path:
-    """Write traces (+ optional labels/plaintexts/key) to a universal-schema .h5 file."""
+    """Write traces (+ optional labels/plaintexts/key/RSM mask fields) to a universal-schema .h5 file.
+
+    Optional RSM fields (DPAcontest v4):
+      target/masks/value          uint8 [16]   public rotating-mask table
+      target/offsets/value        uint8 [N]    per-trace base offset
+      target/rsm_mask_shift       int          share index = (offset + byte + shift) % 16
+    """
     import h5py
 
     path = Path(path)
@@ -95,6 +104,16 @@ def write_universal_h5(
             target.create_group("keys").create_group("raw_key").create_dataset(
                 "value", data=np.asarray(key, dtype=np.uint8)
             )
+        if mask is not None:
+            target.create_group("masks").create_dataset(
+                "value", data=np.asarray(mask, dtype=np.uint8)
+            )
+        if offsets is not None:
+            target.create_group("offsets").create_dataset(
+                "value", data=np.asarray(offsets, dtype=np.uint8)
+            )
+        if mask is not None or offsets is not None:
+            target.create_dataset("rsm_mask_shift", data=np.int32(rsm_mask_shift))
 
         meta = h5f.create_group("metadata")
         meta.create_dataset("format_version", data="1.0")

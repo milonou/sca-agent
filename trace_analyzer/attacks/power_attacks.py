@@ -186,7 +186,29 @@ class CPAAttack(PowerAttack):
         pt_byte = plaintexts[:, target_byte].astype(np.uint8)
         guesses = np.arange(256, dtype=np.uint8)
         # Hypothesis matrix [N, 256]: HW(Sbox(pt ^ guess)) for every candidate key byte.
+        # When DPAv4 RSM mask+offsets are present, use the known-mask intermediate
+        # HW(Sbox(pt ^ guess) ^ mask[(offset + byte + shift) % 16]) — the standard
+        # first-order attack against rotating S-box masking with a public mask table.
         sbox_out = _AES_SBOX[pt_byte[:, None] ^ guesses[None, :]]
+        rsm_used = False
+        if "mask" in metadata_dict and "offsets" in metadata_dict:
+            mask_table = np.asarray(metadata_dict["mask"], dtype=np.uint8).flatten()
+            offsets = np.asarray(metadata_dict["offsets"], dtype=np.uint8).flatten()
+            if len(offsets) != traces.shape[0]:
+                progress.attack_failed("RSM offsets length mismatch")
+                raise ValueError("Number of RSM offsets must match the number of traces.")
+            if len(mask_table) < 16:
+                progress.attack_failed("RSM mask table must have 16 entries")
+                raise ValueError("RSM mask table must contain 16 bytes.")
+            shift = int(cpa_settings.get(
+                "rsm_mask_shift",
+                metadata_dict.get("rsm_mask_shift", 0),
+            ))
+            share_idx = (offsets.astype(np.int16) + target_byte + shift) % 16
+            mask_share = mask_table[share_idx]  # [N]
+            sbox_out = np.bitwise_xor(sbox_out, mask_share[:, None])
+            rsm_used = True
+            logger.info(f"CPA using RSM known-mask hypothesis (shift={shift})")
         hyp = _HW_TABLE[sbox_out]  # [N, 256]
 
         corr = self._correlate(hyp, traces)          # [256, S]
@@ -200,8 +222,9 @@ class CPAAttack(PowerAttack):
             {"type": "correlation_threshold", "value": float(threshold)},
             {"type": "recovered_key_byte", "value": recovered_key_byte},
             {"type": "target_byte", "value": target_byte},
+            {"type": "rsm_known_mask", "value": int(rsm_used)},
         ]
-        extra = {"recovered_key_byte_hex": f"0x{recovered_key_byte:02x}"}
+        extra = {"recovered_key_byte_hex": f"0x{recovered_key_byte:02x}", "rsm_known_mask": rsm_used}
 
         # If the true key is available, report key rank / guessing entropy / traces-to-disclosure.
         correct_recovery = None

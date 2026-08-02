@@ -55,8 +55,10 @@ docker run --rm -v "<repo>/sca-agent:/app" -w /app sca-agent:latest \
 # 2) (optional) Add public datasets you have downloaded locally
 docker run --rm -v "<repo>/sca-agent:/app" -w /app sca-agent:latest \
   python -m benchmark.convert_ascad --input path/to/ASCAD.h5 --dataset-id ascad_fixedkey
-docker run --rm -v "<repo>/sca-agent:/app" -w /app sca-agent:latest \
-  python -m benchmark.convert_dpav4 --input path/to/dpav4.npz --dataset-id dpav4_rsm
+
+# DPAv4 positive case (Zaid et al. preprocessed folder with mask+offsets):
+docker run --rm -v "<repo>/sca-agent:/app" -v "<path>/DPAv4_dataset:/dpav4:ro" -w /app sca-agent:latest \
+  python -m benchmark.convert_dpav4 --zaid-dir /dpav4 --dataset-id dpav4_rsm
 
 # 3) Run the deterministic baselines (no API key needed)
 docker run --rm -v "<repo>/sca-agent:/app" -w /app sca-agent:latest \
@@ -105,15 +107,21 @@ docker run --rm -v "<repo>/sca-agent:/app" -w /app sca-agent:latest \
 Each entry in `datasets/manifest.json` records `ground_truth.vulnerable`,
 `recommended_attack`, `source`, `algorithm`, `hardware`, and generation `notes`.
 
-### Validated behaviour (600 traces x 400 samples)
+### Validated behaviour
 
-- TVLA (`tool_only`): 5/5 correct (leaky -> vulnerable, masked -> secure).
-- CPA key recovery: leaky -> recovers key byte `0x2b`, rank 0, traces-to-disclosure ~360,
-  max|corr| ~0.92; masked -> fails (rank ~189, max|corr| ~0.18, no disclosure).
-- ML (`ml_tool`, RF): high accuracy on leaky sets; on the non-leaking masked control it can
-  still cross the attack's naive `accuracy > 0.5` leakage threshold and raise a false
-  positive - a concrete ML-vs-statistical finding (statistical TVLA thresholding is more
-  reliable than a bare accuracy cutoff).
+**Synthetic** (600 traces × 400 samples):
+- TVLA (`tool_only`): 5/5 correct (leaky → vulnerable, masked → secure).
+- CPA key recovery: leaky → recovers key byte `0x2b`, rank 0, TTD≈360, max|corr|≈0.92;
+  masked → fails (rank ≈189, max|corr|≈0.18).
+
+**Real ASCAD fixed-key** (masked ATMega8515, first-order **negative** control):
+- TVLA: max|t|=2.88 < 4.5 → secure; CPA recovers no key byte (ranks far from 0).
+
+**Real DPAv4 RSM** (Zaid preprocessed attack split, known-mask **positive** case):
+- Uses the public RSM mask table + per-trace offsets; CPA hypothesis is
+  `HW(Sbox(pt⊕guess) ⊕ mask[(offset+byte+shift)%16])` (shift=1 for this packaging).
+- CPA byte 0: recovers `0x82`, rank 0, TTD=37, max|corr|≈0.81.
+- TVLA on the masked intermediate HW-split: max|t|≈20.8 → leakage detected.
 
 ## Limitations / honest scope
 

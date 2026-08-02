@@ -81,5 +81,12 @@ def load_h5_traces(trace_file: str, *, require_labels: bool = True):
             metadata_dict["ciphertexts"] = np.array(h5f["target/ciphertexts/value"][:])
         if "target/keys/raw_key/value" in h5f:
             metadata_dict["key"] = np.array(h5f["target/keys/raw_key/value"][:])
+        # Optional DPAcontest v4 RSM fields for known-mask first-order CPA.
+        if "target/masks/value" in h5f:
+            metadata_dict["mask"] = np.array(h5f["target/masks/value"][:])
+        if "target/offsets/value" in h5f:
+            metadata_dict["offsets"] = np.array(h5f["target/offsets/value"][:])
+        if "target/rsm_mask_shift" in h5f:
+            metadata_dict["rsm_mask_shift"] = int(np.array(h5f["target/rsm_mask_shift"][()]))
 
         return traces, labels, metadata_dict

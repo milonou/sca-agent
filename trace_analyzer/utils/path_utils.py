@@ -98,6 +98,22 @@ def resolve_file_path(file_path, project_root=None):
         if os.path.exists(candidate_path):
             logger.info(f"File found at: {candidate_path}")
             return candidate_path
+
+        # Bare filenames from the agent often omit the io/inputs/<kind>/ prefix.
+        # Search the standard I/O folders so e.g. "ascad_fixedkey_features.csv"
+        # resolves to io/inputs/features/ascad_fixedkey_features.csv.
+        basename = os.path.basename(file_path)
+        for subdir in (
+            os.path.join("io", "inputs", "features"),
+            os.path.join("io", "inputs", "datasets"),
+            os.path.join("io", "inputs", "models"),
+            os.path.join("io", "inputs", "attacks"),
+            os.path.join("io", "outputs", "reports"),
+        ):
+            candidate_path = os.path.join(project_root, subdir, basename)
+            if os.path.exists(candidate_path):
+                logger.info(f"File found at: {candidate_path}")
+                return candidate_path
     
     # Handle absolute paths that might have old prefixes
     if os.path.isabs(file_path):

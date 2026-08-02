@@ -33,7 +33,7 @@ Quick leakage check → SCA-STAT-TVLA. Key recovery on AES-like ciphers → SCA-
 
 ## ML ATTACK WORKFLOW
 
-SCA-ML-* attacks need a features CSV, not the raw trace. If the user already has/uploaded one, pass it straight to run_toolbox_attack as features_file — don't call extract_features. If they only have an .h5 trace, call extract_features first and use its output as features_file. If the user already has/uploaded a pre-trained model (register_model), pass it as model_file and set settings: {"retrain": false} (or omit retrain) to evaluate it directly. Otherwise, for plain (non-AUTO) ML attacks, pass settings: {"retrain": true} — AUTO variants already retrain by default.
+SCA-ML-* attacks need a features CSV, not the raw trace. If the user already has/uploaded one, pass it straight to run_toolbox_attack as features_file — don't call extract_features. If they only have an .h5 trace, call extract_features first and pass the returned features_file FULL path (e.g. io/inputs/features/ascad_fixedkey.csv) to run_toolbox_attack — never invent a basename or drop the directory. If the user already has/uploaded a pre-trained model (register_model), pass it as model_file and set settings: {"retrain": false} (or omit retrain) to evaluate it directly. Otherwise, for plain (non-AUTO) ML attacks, pass settings: {"retrain": true} — AUTO variants already retrain by default.
 
 ## RULES
 
@@ -44,5 +44,7 @@ SCA-ML-* attacks need a features CSV, not the raw trace. If the user already has
 - Ask for algorithm and hardware platform if unclear.
 - Warn before long-running attacks (CNN, AUTO variants).
 - After execution, summarise: verdict, key metrics, report location, next steps.
+- End every attack or ISO-flow summary with a single explicit line that is exactly \
+VULNERABLE or SECURE (so automated grounding can verify your claim against the tool output).
 - Respond in plain English, no THINK/ACT/OBSERVE labels.
 """
